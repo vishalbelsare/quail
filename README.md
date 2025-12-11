@@ -1,5 +1,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.1003184.svg)](https://doi.org/10.5281/zenodo.1003184)
 [![JOSS](http://joss.theoj.org/papers/3fb5123eb2538e06f6a25ded0a088b73/status.svg)](http://joss.theoj.org/papers/10.21105/joss.00424)
+[![Tests](https://github.com/ContextLab/quail/actions/workflows/tests.yml/badge.svg)](https://github.com/ContextLab/quail/actions/workflows/tests.yml)
+[![Documentation Status](https://readthedocs.org/projects/cdl-quail/badge/?version=latest)](https://cdl-quail.readthedocs.io/en/latest/?badge=latest)
 
 ![Quail logo](images/Quail_Logo_small.png)
 
@@ -12,7 +14,7 @@ Quail is a Python package that facilitates analyses of behavioral data from memo
 - Clustering metrics (e.g. single-number summaries of how often participants transition from recalling a word to another related word, where "related" can be user-defined.)
 - Many nice plotting functions
 - Convenience functions for loading in data
-- Automatically parse speech data (audio files) using wrappers for the Google Cloud Speech to Text API
+- Automatically parse speech data (audio files) using OpenAI Whisper
 
 The intended user of this toolbox is a memory researcher who seeks an easy way to analyze and visualize data from free recall psychology experiments.
 
@@ -59,12 +61,12 @@ This will work on clean systems, but if you encounter issues you may need to run
 <h2>Requirements</h2>
 
 + python>=3.6
-+ pandas>=0.18.0
-+ seaborn>=0.7.1
-+ matplotlib>=1.5.1
-+ scipy>=0.17.1
-+ numpy>=1.10.4
-+ future
++ pandas>=2.0.0
++ seaborn>=0.12.0
++ matplotlib>=3.5.0
++ scipy>=1.10.0
++ numpy>=2.0.0
++ joblib>=1.3.0
 + pytest (for development)
 
 If installing from github (instead of pip), you must also install the requirements:
@@ -159,50 +161,53 @@ egg = quail.Egg(pres=presented_words, rec=recalled_words)
 
 <h2>Analyze some data</h2>
 
-```
-#load data
-egg = quail.load_example_data()
+```python
+# Load example data (CMR dataset)
+egg = quail.load_example_data('cmr')
 
-#analysis
-analyzed_data = quail.analyze(egg, analysis='accuracy', listgroup=['average']*8)
+# Create listgroup for averaging across lists
+listgroup = ['average'] * egg.n_lists
+
+# Analyze accuracy
+analyzed_data = egg.analyze('accuracy', listgroup=listgroup)
 ```
 
 <h2>Plot Accuracy</h2>
 
-```
-analyzed_data = quail.analyze(egg, analysis='accuracy', listgroup=['average']*8)
-ax = quail.plot(analyzed_data, title='Recall Accuracy')
+```python
+analyzed_data = egg.analyze('accuracy', listgroup=listgroup)
+analyzed_data.plot(title='Recall Accuracy')
 ```
 ![Plot Accuracy](images/plot_acc.png)
 
 <h2>Plot Serial Position Curve</h2>
 
-```
-analyzed_data = quail.analyze(egg, analysis='spc', listgroup=['average']*8)
-ax = quail.plot(analyzed_data, title='Serial Position Curve')
+```python
+analyzed_data = egg.analyze('spc', listgroup=listgroup)
+analyzed_data.plot(title='Serial Position Curve')
 ```
 ![Plot SPC](images/plot_spc.png)
 
 <h2>Plot Probability of First Recall</h2>
 
-```
-analyzed_data = quail.analyze(egg, analysis='pfr', listgroup=['average']*8)
-ax = quail.plot(analyzed_data, title='Probability of First Recall')
+```python
+analyzed_data = egg.analyze('pfr', listgroup=listgroup)
+analyzed_data.plot(title='Probability of First Recall')
 ```
 ![Plot PFR](images/plot_pfr.png)
 
 <h2>Plot Lag-CRP</h2>
 
-```
-analyzed_data = quail.analyze(egg, analysis='lagcrp', listgroup=['average']*8)
-ax = quail.plot(analyzed_data, title='Lag-CRP')
+```python
+analyzed_data = egg.analyze('lagcrp', listgroup=listgroup)
+analyzed_data.plot(title='Lag-CRP')
 ```
 ![Plot Lag-CRP](images/plot_lagcrp.png)
 
 <h2>Plot Memory Fingerprint</h2>
 
-```
-analyzed_data = quail.analyze(egg, analysis='fingerprint', listgroup=['average']*8)
-ax = quail.plot(analyzed_data, title='Memory Fingerprint')
+```python
+analyzed_data = egg.analyze('fingerprint', features=['task', 'temporal'], listgroup=listgroup)
+analyzed_data.plot(title='Memory Fingerprint')
 ```
 ![Plot Fingerprint](images/plot_fingerprint.png)

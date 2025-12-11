@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import os
 from setuptools import setup, find_packages
 
 DESCRIPTION = 'A python toolbox for analyzing and plotting free recall data'
@@ -12,22 +13,24 @@ Quail is a Python package that facilitates analyses of behavioral data from memo
 - Clustering metrics (e.g. single-number summaries of how often participants transition from recalling a word to another related word, where "related" can be user-defined.)
 - Many nice plotting functions
 - Convenience functions for loading in data
-- Automatically parse speech data (audio files) using wrappers for the Google Cloud Speech to Text API
+- Automatically parse speech data (audio files) using OpenAI Whisper
 
 The intended user of this toolbox is a memory researcher who seeks an easy way to analyze and visualize data from free recall psychology experiments.
 """
 
-with open('requirements.txt') as f:
-    REQUIREMENTS = f.read().splitlines()
+# Read requirements from requirements.txt
+here = os.path.abspath(os.path.dirname(__file__))
+with open(os.path.join(here, 'requirements.txt')) as f:
+    requirements = [line.strip() for line in f if line.strip() and not line.startswith('#')]
 
 EXTRAS_REQUIRE={
-    'speech-decoding': ["pydub", "google-cloud-speech<0.31dev,>=0.30.0", "google-cloud>=0.32.0,<0.34.0"],
+    'speech-decoding': ["pydub", "openai-whisper"],
     'efficient-learning': ["sqlalchemy"],
 }
 
 setup(
     name='quail',
-    version='0.2.2',
+    version='0.3.0',
     description=DESCRIPTION,
     long_description=LONG_DESCRIPTION,
     long_description_content_type='text/x-rst',
@@ -37,6 +40,6 @@ setup(
     license='MIT',
     packages=find_packages(exclude=('tests', 'docs', 'paper')),
     include_package_data=True,
-    install_requires=REQUIREMENTS,
+    install_requires=requirements,
     extras_require=EXTRAS_REQUIRE,
 )

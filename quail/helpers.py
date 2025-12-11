@@ -35,18 +35,30 @@ def list2pd(all_data, subjindex=None, listindex=None):
     def make_multi_index(listindex, sub_num):
         return pd.MultiIndex.from_tuples([(sub_num,lst) for lst in listindex], names = ['Subject', 'List'])
 
+    if len(all_data)==0 or (len(all_data)>0 and len(all_data[0])==0):
+        # Even if empty data, we might want an index if passed?
+        # But DataFrame without columns/data doesn't utilize index well.
+        # If rec is empty but pres has shape, Egg expects rec to match pres index shape.
+        return pd.DataFrame()
+
     listindex = list(listindex)
     subjindex = list(subjindex)
 
-    subs_list_of_dfs = [pd.DataFrame(sub_data, index=make_multi_index(listindex[sub_num], subjindex[sub_num])) for sub_num,sub_data in enumerate(all_data)]
+    subs_list_of_dfs = [pd.DataFrame(sub_data, index=make_multi_index(listindex[sub_num], subjindex[sub_num])) for sub_num,sub_data in enumerate(all_data) if sub_data]
+    
+    if not subs_list_of_dfs:
+         return pd.DataFrame()
 
     return pd.concat(subs_list_of_dfs)
 
 def format2tidy(df, subjname, listname, subjgroup, analysis=None, position=0):
     melted_df = pd.melt(df.T)
+    # Get the actual column name for subjects (first column after melt)
+    # This may be 'Subject' or the actual index level name from the DataFrame
+    subject_col = melted_df.columns[0]
     melted_df[subjname]=""
-    for idx,sub in enumerate(melted_df['Subject'].unique()):
-        melted_df.loc[melted_df['Subject']==sub,subjname]=subjgroup[idx]
+    for idx,sub in enumerate(melted_df[subject_col].unique()):
+        melted_df.loc[melted_df[subject_col]==sub,subjname]=subjgroup[idx]
     if analysis=='spc':
         base = list(df.columns)
         melted_df['Position'] = base * int(melted_df.shape[0] / len(base))
@@ -66,7 +78,7 @@ def format2tidy(df, subjname, listname, subjgroup, analysis=None, position=0):
     elif analysis=='accuracy':
         melted_df.columns = ['Subject', listname, 'Accuracy', subjname]
     elif analysis=='temporal':
-        melted_df.columns = ['Subject', listname, 'Temporal Clustering Score', subjname]
+        melted_df.columns = ['Subject', listname, 'Temporal clustering score', subjname]
     return melted_df
 
 def recmat2egg(recmat, list_length=None):
@@ -105,7 +117,7 @@ def default_dist_funcs(dist_funcs, feature_example):
 
         for key in feature_example:
             if key in dist_funcs:
-                pass
+                continue  # Preserve custom dist_funcs
             if key == 'item':
                 pass
             elif isinstance(feature_example[key], (six.string_types, six.binary_type)):
@@ -140,7 +152,7 @@ def stack_eggs(eggs, meta='concatenate'):
     pres = [egg.pres.loc[sub,:].values.tolist() for egg in eggs for sub in egg.pres.index.levels[0].values.tolist()]
     rec = [egg.rec.loc[sub,:].values.tolist() for egg in eggs for sub in egg.rec.index.levels[0].values.tolist()]
 
-    if meta is 'concatenate':
+    if meta == 'concatenate':
         new_meta = {}
         for egg in eggs:
             for key in egg.meta:
@@ -150,7 +162,7 @@ def stack_eggs(eggs, meta='concatenate'):
                 else:
                     new_meta[key] = egg.meta.get(key)
 
-    elif meta is 'separate':
+    elif meta == 'separate':
         new_meta = list(egg.meta for egg in eggs)
 
     return Egg(pres=pres, rec=rec, meta=new_meta)
@@ -204,6 +216,36 @@ def crack_egg(egg, subjects=None, lists=None):
     if all_have_features:
         features = egg.features.loc[idx[subjects,lists],egg.features.columns]
         opts['features'] = [features.loc[sub,:].values.tolist() for sub in subjects]
+
+    # Preserve listgroup if it exists
+    if hasattr(egg, 'listgroup') and egg.listgroup is not None:
+        # Get list indices for slicing listgroup
+        all_lists = egg.pres.index.levels[1].values.tolist()
+        list_indices = [all_lists.index(l) for l in lists]
+        # Slice listgroup for selected subjects and lists
+        sliced_listgroup = []
+        all_subjects = egg.pres.index.levels[0].values.tolist()
+        for sub in subjects:
+            sub_idx = all_subjects.index(sub)
+            if sub_idx < len(egg.listgroup):
+                sub_listgroup = egg.listgroup[sub_idx]
+                sliced_listgroup.append([sub_listgroup[i] for i in list_indices if i < len(sub_listgroup)])
+        if sliced_listgroup:
+            opts['listgroup'] = sliced_listgroup
+
+    # Preserve other optional fields
+    if hasattr(egg, 'listname') and egg.listname is not None:
+        opts['listname'] = egg.listname
+    if hasattr(egg, 'subjgroup') and egg.subjgroup is not None:
+        # Slice subjgroup for selected subjects
+        all_subjects = egg.pres.index.levels[0].values.tolist()
+        opts['subjgroup'] = [egg.subjgroup[all_subjects.index(s)] for s in subjects if all_subjects.index(s) < len(egg.subjgroup)]
+    if hasattr(egg, 'subjname') and egg.subjname is not None:
+        opts['subjname'] = egg.subjname
+    if hasattr(egg, 'dist_funcs') and egg.dist_funcs is not None:
+        opts['dist_funcs'] = egg.dist_funcs
+    if hasattr(egg, 'meta') and egg.meta is not None:
+        opts['meta'] = egg.meta
 
     return Egg(pres=pres, rec=rec, **opts)
 
